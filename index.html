@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣電力結構模型｜發電占比・情境模擬・鴨子曲線</title>
+<meta name="description" content="台灣電力結構教育模型：2000–2030 發電占比演變、情境滑桿、碳排估算、裝置容量與發電量差異、太陽能鴨子曲線。所有數字為約略模型值，非官方數據。">
+<style>
+:root{--bg:#0d1526;--card:#16213a;--card2:#1b2947;--ink:#eef3ff;--muted:#9db0d4;--line:#2a3a5f;--accent:#ffb020;--good:#3ddc97;--bad:#ff6b6b;--radius:16px}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#0a1120,#0d1526 40%);color:var(--ink);line-height:1.6}
+header{padding:28px 16px 8px;text-align:center}
+header h1{margin:0;font-size:clamp(1.5rem,5vw,2.3rem)}
+header p{color:var(--muted);max-width:760px;margin:8px auto}
+.badge{display:inline-block;background:#3a2b07;color:var(--accent);border:1px solid #6b5210;border-radius:999px;padding:2px 12px;font-size:.82rem;margin-top:6px}
+main{max-width:1080px;margin:0 auto;padding:12px 14px 40px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:18px}
+.card h2{margin:0 0 6px;font-size:1.15rem}
+.card h3{margin:14px 0 6px;font-size:1rem}
+.sub{color:var(--muted);font-size:.9rem;margin:0 0 12px}
+canvas{width:100%;height:auto;display:block;background:var(--card2);border-radius:12px}
+.legend{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 4px}
+.legend button{border:1px solid var(--line);background:var(--card2);color:var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer;font-size:.9rem;display:flex;align-items:center;gap:7px}
+.legend button[aria-pressed="false"]{opacity:.38}
+.dot{width:12px;height:12px;border-radius:3px;display:inline-block}
+.grid2{display:grid;gap:16px}
+@media(min-width:820px){.grid2{grid-template-columns:1fr 1fr}}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.presets button{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 14px;cursor:pointer;font-size:.95rem}
+.presets button:hover{border-color:var(--accent)}
+.presets button.active{background:var(--accent);color:#1a1200;font-weight:700;border-color:var(--accent)}
+.slider-row{margin:14px 0}
+.slider-row label{display:flex;justify-content:space-between;gap:10px;font-weight:600}
+.slider-row label output{color:var(--accent);font-variant-numeric:tabular-nums;white-space:nowrap}
+.slider-row small{color:var(--muted);display:block}
+input[type=range]{width:100%;accent-color:var(--accent);height:32px}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.kpi{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px;text-align:center}
+.kpi b{display:block;font-size:1.35rem;color:var(--accent);font-variant-numeric:tabular-nums}
+.kpi span{color:var(--muted);font-size:.85rem}
+.bar-row{display:grid;grid-template-columns:86px 1fr 118px;align-items:center;gap:10px;margin:7px 0;font-size:.92rem}
+.bar-track{background:#0a1120;border-radius:8px;height:20px;overflow:hidden}
+.bar-fill{height:100%;border-radius:8px;transition:width .35s}
+.bar-val{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}
+th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;font-variant-numeric:tabular-nums}
+th:first-child,td:first-child{text-align:left}
+th{color:var(--muted);font-weight:600}
+.note{background:#101c33;border-left:4px solid var(--accent);border-radius:8px;padding:10px 14px;font-size:.92rem;color:#d7e2f7}
+footer{max-width:1080px;margin:0 auto;padding:0 16px 36px;color:var(--muted);font-size:.88rem}
+footer .card{padding:16px 18px}
+.year-big{font-size:1.6rem;font-weight:800;color:var(--accent)}
+.delta-up{color:var(--bad)} .delta-down{color:var(--good)}
+@media(max-width:560px){.bar-row{grid-template-columns:70px 1fr 96px;font-size:.85rem}th,td{padding:6px 3px;font-size:.85rem}}
+</style>
+</head>
+<body>
+<header>
+  <h1>⚡ 台灣電力結構模型</h1>
+  <p>從 2000 年到 2030 年情境：燃煤、燃氣、核能、再生能源、水力與燃油的發電占比如何演變？拉動滑桿，看看你的能源政策組合會帶來多少碳排、需要多少裝置容量，以及太陽能如何把每日負載曲線壓成「鴨子」。</p>
+  <span class="badge">⚠️ 約略模型值・非台電／能源署官方數據・僅供教育</span>
+</header>
+<main>
+  <section class="card">
+    <h2>📈 發電結構演變（2000–2030）</h2>
+    <p class="sub">堆疊面積圖：2000–2024 為約略歷史占比（模型內插），2025–2030 為下方滑桿決定的情境推估。點圖例可開關各能源顯示。</p>
+    <canvas id="areaChart" width="1000" height="430" aria-label="發電結構堆疊面積圖"></canvas>
+    <div class="legend" id="legend"></div>
+    <div class="slider-row">
+      <label for="yearSlider">檢視年份 <output id="yearOut">2024 年</output></label>
+      <input type="range" id="yearSlider" min="2000" max="2030" step="1" value="2024">
+      <small>拖動年份，下方占比、碳排、容量表與鴨子曲線都會跟著更新。2025 年起為情境推估。</small>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>🎛️ 2030 情境滑桿</h2>
+    <p class="sub">先選一個預設情境，或自己拉：模型會把 2024 年占比線性過渡到 2030 年目標，燃煤作為「剩餘填補」角色（占比 = 100% − 其他），水力與燃油固定約 3%／1%。</p>
+    <div class="presets" id="presets"></div>
+    <div class="slider-row">
+      <label for="renewSlider">🌱 再生能源成長速度 <output id="renewOut"></output></label>
+      <input type="range" id="renewSlider" min="0" max="4" step="0.1" value="1.5">
+      <small>每年增加的發電占比（百分點）。2024 年約 11%，以此速度推估 2030 年占比。</small>
+    </div>
+    <div class="slider-row">
+      <label for="gasSlider">🔥 燃氣占比目標（2030） <output id="gasOut"></output></label>
+      <input type="range" id="gasSlider" min="25" max="65" step="1" value="50">
+      <small>天然氣發電在 2030 年的目標占比。燃氣排碳約為燃煤一半，但仍是化石燃料。</small>
+    </div>
+    <div class="slider-row">
+      <label for="nuclearSlider">☢️ 核能占比（2030） <output id="nuclearOut"></output></label>
+      <input type="range" id="nuclearSlider" min="0" max="15" step="0.5" value="0">
+      <small>0% = 核能歸零；約 4% ≈ 延役維持近年水準；10% 以上 ≈ 延役加部分機組重啟的假設情境。</small>
+    </div>
+    <div class="slider-row">
+      <label for="demandSlider">📊 用電需求成長 <output id="demandOut"></output></label>
+      <input type="range" id="demandSlider" min="-1" max="4" step="0.1" value="1.5">
+      <small>每年總發電量成長率（半導體、電動車、AI 資料中心 vs 節能）。需求越高，同樣占比下碳排總量越大。</small>
+    </div>
+    <div class="kpis" id="scenarioKpis"></div>
+  </section>
+
+  <div class="grid2">
+    <section class="card">
+      <h2>🧮 <span class="year-big" id="mixYear">2024</span> 年發電占比</h2>
+      <p class="sub" id="mixNote">約略模型值</p>
+      <div id="mixBars"></div>
+      <div class="kpis">
+        <div class="kpi"><b id="kpiTotal">—</b><span>總發電量（約，TWh）</span></div>
+        <div class="kpi"><b id="kpiCo2">—</b><span>電力碳排估算（約，Mt CO₂）</span></div>
+        <div class="kpi"><b id="kpiIntensity">—</b><span>碳排強度（約，g CO₂/kWh）</span></div>
+        <div class="kpi"><b id="kpiClean">—</b><span>低碳電力占比（核+再生+水力）</span></div>
+      </div>
+      <p class="sub" style="margin-top:10px">排放係數（模型假設，燃燒排放）：燃煤 0.95、燃油 0.75、燃氣 0.45 kg CO₂/kWh；核能、再生能源、水力以運轉零碳計（未含生命週期排放）。</p>
+    </section>
+
+    <section class="card">
+      <h2>🏭 裝置容量 ≠ 發電量</h2>
+      <p class="sub">同樣發 1 度電，太陽能/風力需要的裝置容量遠高於核能——因為容量因數（實際發電 ÷ 滿載發電）不同。下表以模型容量因數反推 <span id="capYear">2024</span> 年各能源「約需裝置容量」。</p>
+      <table>
+        <thead><tr><th>能源</th><th>發電占比</th><th>發電量 TWh</th><th>容量因數</th><th>約需容量 GW</th><th>容量占比</th></tr></thead>
+        <tbody id="capTable"></tbody>
+      </table>
+      <p class="note" style="margin-top:12px">💡 為什麼新聞說「再生能源裝置容量占比很高、發電占比卻較低」？因為太陽能一天只在白天發電、風力看天吃飯，容量因數約 15–25%；核能與燃煤機組可長時間滿載，容量因數 70–90%。比較能源結構時，要分清楚講的是「容量」還是「發電量」。</p>
+    </section>
+  </div>
+
+  <section class="card">
+    <h2>🦆 每日負載曲線與太陽能「鴨子曲線」</h2>
+    <p class="sub">示意圖：藍線為全日用電需求形狀（夏季典型日約略形狀），黃色為太陽能出力（正午最高），紅線為扣除太陽能後、其他電源必須補上的「淨負載」。再生能源占比越高，正午淨負載被壓得越低、傍晚爬升越陡——曲線形狀就像一隻鴨子，調度與儲能挑戰隨之增加。以 <span id="duckYear">2024</span> 年再生能源占比估算太陽能規模（假設其中約六成為太陽能）。</p>
+    <canvas id="duckChart" width="1000" height="400" aria-label="每日負載與鴨子曲線圖"></canvas>
+    <div class="kpis">
+      <div class="kpi"><b id="duckPeak">—</b><span>尖峰負載（約，GW）</span></div>
+      <div class="kpi"><b id="duckSolar">—</b><span>太陽能正午出力（約，GW）</span></div>
+      <div class="kpi"><b id="duckRamp">—</b><span>傍晚淨負載爬升（約，GW/3小時）</span></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>📚 怎麼讀這個模型？</h2>
+    <p class="sub" style="margin:0">
+      1️⃣ <b>歷史段（2000–2024）</b>：以公開常識量級的約略占比錨點（2000、2005、2010、2015、2020、2024）線性內插，呈現「燃油退場、燃氣上升、核能下降、再生能源近年成長」的大方向，不代表任何單一年度的官方統計。<br>
+      2️⃣ <b>情境段（2025–2030）</b>：純粹由滑桿假設推導，燃煤為剩餘填補；若再生+燃氣+核能已超過 96%，燃煤歸零並等比縮放。這是「如果…會怎樣」的教育工具，不是預測。<br>
+      3️⃣ <b>碳排</b>：只算發電燃燒排放的約略估算，未含進口燃料運輸、設備製造等生命週期排放，也未含工業製程等非電力排放。<br>
+      4️⃣ 真實政策還牽涉電網穩定、備轉容量、燃料供應安全、土地與成本——本模型刻意簡化，請勿作為投資或政策決策依據。
+    </p>
+  </section>
+</main>
+<footer>
+  <div class="card">
+    <b>免責聲明</b>：本站為非官方、非營利的教育用途互動模型。所有發電占比、發電量、碳排、裝置容量與負載曲線均為約略模型值（歷史段為量級錨點內插、未來段為滑桿情境推估），<b>非台灣電力公司、經濟部能源署或任何政府機關的官方數據</b>，亦非預測。實際數據請以台電與能源署公布之統計為準。本站不構成投資、政策或能源採購建議。
+  </div>
+</footer>
+<script>
+(function(){
+'use strict';
+var SOURCES=[
+ {id:'coal',name:'燃煤',color:'#8d99ae',ef:0.95,cf:0.70},
+ {id:'gas',name:'燃氣',color:'#f4845f',ef:0.45,cf:0.55},
+ {id:'nuclear',name:'核能',color:'#b388ff',ef:0,cf:0.85},
+ {id:'renew',name:'再生能源',color:'#3ddc97',ef:0,cf:0.20},
+ {id:'hydro',name:'水力',color:'#4cc9f0',ef:0,cf:0.30},
+ {id:'oil',name:'燃油',color:'#6c5849',ef:0.75,cf:0.20}
+];
+var SRC={};SOURCES.forEach(function(s){SRC[s.id]=s;});
+/* 約略歷史錨點：占比 %（合計 100）與總發電量 TWh，僅供教育模型 */
+var HISTORY=[
+ {year:2000,total:170,shares:{coal:38,gas:18,nuclear:24,renew:1,hydro:5,oil:14}},
+ {year:2005,total:220,shares:{coal:43,gas:22,nuclear:19,renew:1,hydro:4,oil:11}},
+ {year:2010,total:250,shares:{coal:44,gas:27,nuclear:18,renew:1,hydro:3,oil:7}},
+ {year:2015,total:260,shares:{coal:45,gas:31,nuclear:14,renew:2,hydro:3,oil:5}},
+ {year:2020,total:280,shares:{coal:45,gas:36,nuclear:11,renew:4,hydro:2,oil:2}},
+ {year:2024,total:290,shares:{coal:39,gas:42,nuclear:4,renew:11,hydro:3,oil:1}}
+];
+var BASE_YEAR=2024, END_YEAR=2030;
+var PRESETS={
+ 'baseline':{label:'📋 基準情境',renewGrowth:1.5,gasTarget:50,nuclear:0,demandGrowth:1.5},
+ 'green':{label:'🌱 積極再生',renewGrowth:3.2,gasTarget:40,nuclear:0,demandGrowth:1.2},
+ 'nuclear':{label:'☢️ 核能延役',renewGrowth:1.8,gasTarget:42,nuclear:10,demandGrowth:1.5},
+ 'gas':{label:'🔥 燃氣優先',renewGrowth:1.0,gasTarget:60,nuclear:0,demandGrowth:2.0},
+ 'slow':{label:'🐌 轉型緩慢',renewGrowth:0.5,gasTarget:44,nuclear:0,demandGrowth:2.5}
+};
+var state={year:2024,preset:'baseline',visible:{coal:true,gas:true,nuclear:true,renew:true,hydro:true,oil:true},
+ params:{renewGrowth:1.5,gasTarget:50,nuclear:0,demandGrowth:1.5}};
+
+function clamp(v,a,b){return Math.max(a,Math.min(b,v));}
+function baseShares(){return Object.assign({},HISTORY[HISTORY.length-1].shares);}
+function baseTotal(){return HISTORY[HISTORY.length-1].total;}
+
+/* 2030 目標占比：燃煤為剩餘填補，水力 3%、燃油 1% 固定 */
+function targetShares(p){
+ var renew=clamp(baseShares().renew+p.renewGrowth*(END_YEAR-BASE_YEAR),0,65);
+ var gas=clamp(p.gasTarget,0,80), nuclear=clamp(p.nuclear,0,30), hydro=3, oil=1;
+ var coal=100-renew-gas-nuclear-hydro-oil;
+ if(coal<0){ /* 超額：等比縮放非燃煤部分 */
+   var scale=(100-hydro-oil)/(renew+gas+nuclear);
+   renew*=scale;gas*=scale;nuclear*=scale;coal=0;
+ }
+ return {coal:coal,gas:gas,nuclear:nuclear,renew:renew,hydro:hydro,oil:oil};
+}
+function interpHistory(year){
+ if(year<=HISTORY[0].year)return{shares:Object.assign({},HISTORY[0].shares),total:HISTORY[0].total};
+ for(var i=1;i<HISTORY.length;i++){
+   if(year<=HISTORY[i].year){
+     var a=HISTORY[i-1],b=HISTORY[i],t=(year-a.year)/(b.year-a.year),sh={};
+     SOURCES.forEach(function(s){sh[s.id]=a.shares[s.id]+(b.shares[s.id]-a.shares[s.id])*t;});
+     return{shares:sh,total:a.total+(b.total-a.total)*t};
+   }
+ }
+ return{shares:baseShares(),total:baseTotal()};
+}
+function yearData(year,p){
+ p=p||state.params;
+ if(year<=BASE_YEAR){var h=interpHistory(year);return{year:year,shares:h.shares,total:h.total,scenario:false};}
+ var t=(year-BASE_YEAR)/(END_YEAR-BASE_YEAR),from=baseShares(),to=targetShares(p),sh={};
+ SOURCES.forEach(function(s){sh[s.id]=from[s.id]+(to[s.id]-from[s.id])*t;});
+ var total=baseTotal()*Math.pow(1+p.demandGrowth/100,year-BASE_YEAR);
+ return{year:year,shares:sh,total:total,scenario:true};
+}
+function buildSeries(p){
+ var out=[];for(var y=2000;y<=END_YEAR;y++)out.push(yearData(y,p));return out;
+}
+/* 碳排：Mt = TWh × 占比 × 排放係數(kg/kWh)；強度 g/kWh */
+function emissions(shares,total){
+ var mt=0,intensity=0;
+ SOURCES.forEach(function(s){var f=shares[s.id]/100;mt+=total*f*s.ef;intensity+=f*s.ef*1000;});
+ return{mt:mt,intensity:intensity};
+}
+function cleanShare(shares){return shares.nuclear+shares.renew+shares.hydro;}
+/* 由發電量反推裝置容量 GW：TWh×1000 GWh ÷ 8760h ÷ 容量因數 */
+function capacityFor(shares,total){
+ var rows=SOURCES.map(function(s){
+   var twh=total*shares[s.id]/100;
+   var gw=twh*1000/8760/s.cf;
+   return{id:s.id,name:s.name,share:shares[s.id],twh:twh,cf:s.cf,gw:gw};
+ });
+ var sum=rows.reduce(function(a,r){return a+r.gw;},0);
+ rows.forEach(function(r){r.capShare=sum?r.gw/sum*100:0;});
+ return{rows:rows,totalGW:sum};
+}
+/* 每日負載示意：24 小時形狀（相對尖峰）+ 太陽能鐘形出力 */
+var LOAD_SHAPE=[0.62,0.58,0.55,0.54,0.54,0.56,0.62,0.70,0.78,0.85,0.90,0.93,0.92,0.94,0.96,0.97,0.95,0.93,0.94,0.96,0.94,0.88,0.78,0.68];
+function solarShape(h){ /* 6–18 時鐘形，13 時最高 */
+ if(h<6||h>18)return 0;
+ return Math.exp(-Math.pow(h-13,2)/(2*2.6*2.6));
+}
+function loadCurve(year,p){
+ var d=yearData(year,p);
+ var avgGW=d.total*1000/8760;                 /* 年平均負載 GW */
+ var peakGW=avgGW/0.72;                        /* 假設負載因數 0.72 */
+ var solarShare=d.shares.renew*0.6;            /* 假設再生能源中約六成為太陽能（發電占比） */
+ var solarAvgGW=avgGW*solarShare/100;
+ var bellSum=0;for(var h=0;h<24;h++)bellSum+=solarShape(h);
+ var solarPeakGW=bellSum?solarAvgGW*24/bellSum:0;
+ var hours=[];
+ for(var i=0;i<24;i++){
+   var load=LOAD_SHAPE[i]*peakGW, solar=solarShape(i)*solarPeakGW;
+   hours.push({hour:i,load:load,solar:solar,net:load-solar});
+ }
+ var noon=hours[13].net, evening=Math.max(hours[18].net,hours[19].net,hours[20].net);
+ return{hours:hours,peakGW:peakGW,solarPeakGW:solarPeakGW,noonNet:noon,eveningNet:evening,rampGW:evening-noon,renewShare:d.shares.renew};
+}
+
+/* ---------- UI ---------- */
+function $(id){return document.getElementById(id);}
+function fmt(v,d){return v.toLocaleString('zh-Hant-TW',{minimumFractionDigits:d||0,maximumFractionDigits:d||0});}
+
+var legendEl=$('legend');
+SOURCES.forEach(function(s){
+ var b=document.createElement('button');
+ b.type='button';b.setAttribute('data-source',s.id);b.setAttribute('aria-pressed','true');
+ b.innerHTML='<span class="dot" style="background:'+s.color+'"></span>'+s.name;
+ b.addEventListener('click',function(){
+   state.visible[s.id]=!state.visible[s.id];
+   b.setAttribute('aria-pressed',String(state.visible[s.id]));
+   drawArea();
+ });
+ legendEl.appendChild(b);
+});
+var presetsEl=$('presets');
+Object.keys(PRESETS).forEach(function(key){
+ var b=document.createElement('button');
+ b.type='button';b.textContent=PRESETS[key].label;b.setAttribute('data-preset',key);
+ if(key===state.preset)b.classList.add('active');
+ b.addEventListener('click',function(){applyPreset(key);});
+ presetsEl.appendChild(b);
+});
+function applyPreset(key){
+ var p=PRESETS[key];if(!p)return false;
+ state.preset=key;
+ state.params={renewGrowth:p.renewGrowth,gasTarget:p.gasTarget,nuclear:p.nuclear,demandGrowth:p.demandGrowth};
+ syncSliders();markPreset();render();
+ return true;
+}
+function markPreset(){
+ Array.prototype.forEach.call(presetsEl.children,function(b){
+   b.classList.toggle('active',b.getAttribute('data-preset')===state.preset);
+ });
+}
+var sliders={renewGrowth:$('renewSlider'),gasTarget:$('gasSlider'),nuclear:$('nuclearSlider'),demandGrowth:$('demandSlider')};
+function syncSliders(){Object.keys(sliders).forEach(function(k){sliders[k].value=state.params[k];});}
+Object.keys(sliders).forEach(function(k){
+ sliders[k].addEventListener('input',function(){
+   state.params[k]=parseFloat(sliders[k].value);
+   state.preset='custom';markPreset();render();
+ });
+});
+$('yearSlider').addEventListener('input',function(){
+ state.year=parseInt(this.value,10);render();
+});
+
+function drawArea(){
+ var cv=$('areaChart');if(!cv||!cv.getContext)return;
+ var ctx=cv.getContext('2d');if(!ctx)return;
+ var W=cv.width,H=cv.height,padL=46,padR=14,padT=16,padB=34;
+ var iw=W-padL-padR,ih=H-padT-padB;
+ var series=buildSeries(state.params);
+ ctx.clearRect(0,0,W,H);
+ /* 正規化顯示：只畫可見能源，縱軸為可見合計占比 */
+ var maxSum=0;
+ series.forEach(function(d){var s=0;SOURCES.forEach(function(src){if(state.visible[src.id])s+=d.shares[src.id];});if(s>maxSum)maxSum=s;});
+ if(maxSum<=0)maxSum=100;
+ function X(y){return padL+(y-2000)/(END_YEAR-2000)*iw;}
+ function Y(v){return padT+ih-(v/maxSum)*ih;}
+ ctx.strokeStyle='rgba(255,255,255,.14)';ctx.fillStyle='#9db0d4';ctx.font='13px system-ui';ctx.lineWidth=1;
+ [0,25,50,75,100].forEach(function(v){if(v>maxSum)return;
+   ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();
+   ctx.fillText(v+'%',8,Y(v)+4);
+ });
+ for(var y=2000;y<=2030;y+=5){ctx.fillText(String(y),X(y)-14,H-12);}
+ /* 情境區底色與分界 */
+ ctx.fillStyle='rgba(255,176,32,.07)';
+ ctx.fillRect(X(BASE_YEAR),padT,X(END_YEAR)-X(BASE_YEAR),ih);
+ ctx.strokeStyle='#ffb020';ctx.setLineDash([5,4]);
+ ctx.beginPath();ctx.moveTo(X(BASE_YEAR),padT);ctx.lineTo(X(BASE_YEAR),padT+ih);ctx.stroke();ctx.setLineDash([]);
+ ctx.fillStyle='#ffb020';ctx.fillText('情境推估 →',X(BASE_YEAR)+6,padT+14);
+ /* 堆疊面積（由下而上） */
+ var order=SOURCES.filter(function(s){return state.visible[s.id];});
+ var cum=series.map(function(){return 0;});
+ order.forEach(function(src){
+   ctx.beginPath();
+   series.forEach(function(d,i){var x=X(d.year),yy=Y(cum[i]+d.shares[src.id]);if(i===0)ctx.moveTo(x,yy);else ctx.lineTo(x,yy);});
+   for(var i=series.length-1;i>=0;i--){ctx.lineTo(X(series[i].year),Y(cum[i]));}
+   ctx.closePath();ctx.fillStyle=src.color;ctx.globalAlpha=0.88;ctx.fill();ctx.globalAlpha=1;
+   series.forEach(function(d,i){cum[i]+=d.shares[src.id];});
+ });
+ /* 檢視年份標線 */
+ ctx.strokeStyle='#fff';ctx.lineWidth=2;
+ ctx.beginPath();ctx.moveTo(X(state.year),padT);ctx.lineTo(X(state.year),padT+ih);ctx.stroke();ctx.lineWidth=1;
+}
+function drawDuck(){
+ var lc=loadCurve(state.year,state.params);
+ $('duckPeak').textContent=fmt(lc.peakGW,1);
+ $('duckSolar').textContent=fmt(lc.solarPeakGW,1);
+ $('duckRamp').textContent=fmt(lc.rampGW,1);
+ $('duckYear').textContent=state.year;
+ var cv=$('duckChart');if(!cv||!cv.getContext)return;
+ var ctx=cv.getContext('2d');if(!ctx)return;
+ var W=cv.width,H=cv.height,padL=52,padR=16,padT=30,padB=36,iw=W-padL-padR,ih=H-padT-padB;
+ var maxV=lc.peakGW*1.08;
+ function X(h){return padL+h/23*iw;}
+ function Y(v){return padT+ih-(v/maxV)*ih;}
+ ctx.clearRect(0,0,W,H);
+ ctx.strokeStyle='rgba(255,255,255,.14)';ctx.fillStyle='#9db0d4';ctx.font='13px system-ui';
+ for(var g=0;g<=4;g++){var v=maxV*g/4;ctx.beginPath();ctx.moveTo(padL,Y(v));ctx.lineTo(W-padR,Y(v));ctx.stroke();ctx.fillText(fmt(v)+' GW',4,Y(v)+4);}
+ for(var h=0;h<24;h+=3)ctx.fillText(h+'時',X(h)-12,H-12);
+ function line(key,color,width,fill){
+   ctx.beginPath();
+   lc.hours.forEach(function(p,i){var x=X(p.hour),y=Y(Math.max(0,p[key]));if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y);});
+   if(fill){ctx.lineTo(X(23),Y(0));ctx.lineTo(X(0),Y(0));ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
+   else{ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();ctx.lineWidth=1;}
+ }
+ line('solar',null,0,'rgba(255,209,102,.45)');
+ line('solar','#ffd166',2);
+ line('load','#4cc9f0',2.5);
+ line('net','#ff6b6b',2.5);
+ ctx.font='bold 14px system-ui';
+ ctx.fillStyle='#4cc9f0';ctx.fillText('— 用電需求',padL+8,padT-10);
+ ctx.fillStyle='#ffd166';ctx.fillText('— 太陽能出力',padL+130,padT-10);
+ ctx.fillStyle='#ff6b6b';ctx.fillText('— 淨負載（其他電源需補上）',padL+262,padT-10);
+}
+function render(){
+ var p=state.params;
+ $('renewOut').textContent='+'+p.renewGrowth.toFixed(1)+' 百分點/年 → 2030 約 '+fmt(targetShares(p).renew,1)+'%';
+ $('gasOut').textContent=fmt(p.gasTarget)+'%';
+ $('nuclearOut').textContent=p.nuclear===0?'0%（歸零）':fmt(p.nuclear,1)+'%'+(p.nuclear<=5?'（延役維持）':'（延役＋重啟假設）');
+ $('demandOut').textContent=(p.demandGrowth>=0?'+':'')+p.demandGrowth.toFixed(1)+'%/年';
+ $('yearOut').textContent=state.year+' 年'+(state.year>BASE_YEAR?'（情境）':'');
+ var d=yearData(state.year,p),em=emissions(d.shares,d.total);
+ $('mixYear').textContent=state.year;
+ $('mixNote').textContent=d.scenario?'情境推估（滑桿假設）・約略模型值':'約略歷史模型值（錨點內插）';
+ $('capYear').textContent=state.year;
+ $('mixBars').innerHTML=SOURCES.map(function(s){
+   var v=d.shares[s.id];
+   return '<div class="bar-row"><span>'+s.name+'</span><div class="bar-track"><div class="bar-fill" style="width:'+v.toFixed(1)+'%;background:'+s.color+'"></div></div><span class="bar-val">'+v.toFixed(1)+'%・'+fmt(d.total*v/100,1)+' TWh</span></div>';
+ }).join('');
+ $('kpiTotal').textContent=fmt(d.total);
+ $('kpiCo2').textContent=fmt(em.mt);
+ $('kpiIntensity').textContent=fmt(em.intensity);
+ $('kpiClean').textContent=fmt(cleanShare(d.shares),1)+'%';
+ var cap=capacityFor(d.shares,d.total);
+ $('capTable').innerHTML=cap.rows.map(function(r){
+   return '<tr><td><span class="dot" style="background:'+SRC[r.id].color+'"></span> '+r.name+'</td><td>'+r.share.toFixed(1)+'%</td><td>'+fmt(r.twh,1)+'</td><td>'+Math.round(r.cf*100)+'%</td><td>'+fmt(r.gw,1)+'</td><td>'+r.capShare.toFixed(1)+'%</td></tr>';
+ }).join('')+'<tr><td><b>合計</b></td><td>100%</td><td>'+fmt(d.total,1)+'</td><td>—</td><td><b>'+fmt(cap.totalGW,1)+'</b></td><td>100%</td></tr>';
+ /* 2030 情境摘要 vs 2024 */
+ var d30=yearData(2030,p),em30=emissions(d30.shares,d30.total);
+ var d24=yearData(2024,p),em24=emissions(d24.shares,d24.total);
+ var diff=em30.mt-em24.mt;
+ $('scenarioKpis').innerHTML=
+  '<div class="kpi"><b>'+fmt(d30.shares.renew,1)+'%</b><span>2030 再生能源占比（約）</span></div>'+
+  '<div class="kpi"><b>'+fmt(d30.shares.coal,1)+'%</b><span>2030 燃煤占比（剩餘填補）</span></div>'+
+  '<div class="kpi"><b>'+fmt(d30.total)+' TWh</b><span>2030 總發電量（約）</span></div>'+
+  '<div class="kpi"><b>'+fmt(em30.mt)+' Mt</b><span>2030 碳排估算（約）</span></div>'+
+  '<div class="kpi"><b class="'+(diff<=0?'delta-down':'delta-up')+'">'+(diff>0?'+':'')+fmt(diff)+' Mt</b><span>碳排 vs 2024（約）</span></div>'+
+  '<div class="kpi"><b>'+fmt(em30.intensity)+' g</b><span>2030 碳排強度 g/kWh（約）</span></div>';
+ drawArea();drawDuck();
+}
+syncSliders();render();
+
+window.__app={SOURCES:SOURCES,HISTORY:HISTORY,PRESETS:PRESETS,state:state,
+ targetShares:targetShares,yearData:yearData,buildSeries:buildSeries,emissions:emissions,
+ cleanShare:cleanShare,capacityFor:capacityFor,loadCurve:loadCurve,solarShape:solarShape,
+ applyPreset:applyPreset,render:render,BASE_YEAR:BASE_YEAR,END_YEAR:END_YEAR};
+})();
+</script>
+</body>
+</html>
